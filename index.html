@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pintarku - Belajar & Ujian Jadi Menyenangkan</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Poppins & Nunito Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Feather Icons -->
+    <script src="https://unpkg.com/feather-icons"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', 'Nunito Sans', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 1.5s ease-in-out forwards; }
+        .fade-in-up { animation: fadeInUp 1s ease-in-out forwards; }
+        
+        .page { display: none; animation: fadeIn 0.5s ease-in-out; }
+        .page.active { display: block; }
+        #ask-admin-page.active { display: flex; }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f5f5f4; }
+        ::-webkit-scrollbar-thumb { background: #ca8a04; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a16207; }
+
+        .chat-bubble-user { background-color: #ca8a04; color: white; border-radius: 20px 20px 5px 20px; }
+        .chat-bubble-admin { background-color: #e7e5e4; color: #292524; border-radius: 20px 20px 20px 5px; }
+
+        /* Custom radio button for exam */
+        #exam-taking-form input[type="radio"] {
+            display: none;
+        }
+        #exam-taking-form input[type="radio"] + label {
+            border: 2px solid #e7e5e4; /* stone-200 */
+            transition: all 0.2s ease-in-out;
+        }
+        #exam-taking-form input[type="radio"]:checked + label {
+            border-color: #ca8a04; /* amber-600 */
+            background-color: #fefce8; /* amber-50 */
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+
+    <!-- 1. Splash Screen -->
+    <div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white">
+        <div class="text-center">
+            <svg class="w-24 h-24 mx-auto text-amber-600 fade-in" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path>
+            </svg>
+            <h1 class="text-4xl font-bold text-amber-600 mt-4 fade-in-up" style="animation-delay: 0.3s;">Pintarku</h1>
+            <p class="text-stone-500 mt-2 fade-in-up" style="animation-delay: 0.6s;">Selamat Datang di Pintarku – Belajar dan Ujian Jadi Lebih Menyenangkan!</p>
+        </div>
+    </div>
+
+    <!-- 2. Halaman Login -->
+    <div id="auth-page" class="hidden min-h-screen flex items-center justify-center bg-amber-50 p-4">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
+            <div class="text-center mb-8"><h2 class="text-3xl font-bold text-amber-600">Selamat Datang!</h2><p class="text-stone-500">Silakan login untuk melanjutkan</p></div>
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="mb-4">
+                    <label for="role-select" class="block text-sm font-medium text-stone-600 mb-1">Login sebagai</label>
+                    <select id="role-select" onchange="updateLoginForm()" class="w-full px-4 py-2 bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="siswa">Siswa</option><option value="guru">Guru</option><option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label id="username-label" for="username" class="block text-sm font-medium text-stone-600 mb-1">NISN</label>
+                    <input type="text" id="username" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" required>
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-stone-600 mb-1">Password</label>
+                    <input type="password" id="password" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" required>
+                </div>
+                <button type="submit" class="w-full bg-amber-600 text-white font-bold py-3 rounded-lg hover:bg-amber-700 transition-colors duration-300">Login</button>
+                <p id="login-error" class="text-red-500 text-sm mt-2 text-center h-4"></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Kontainer Aplikasi Utama -->
+    <div id="app-container" class="hidden bg-stone-100 min-h-screen">
+        <nav id="sidebar" class="fixed inset-y-0 left-0 bg-white w-64 shadow-lg z-30 transform md:translate-x-0 -translate-x-full transition-transform duration-300 ease-in-out">
+            <div class="flex items-center justify-center p-6 border-b h-16">
+                <svg class="w-10 h-10 text-amber-600" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+                <span class="text-2xl font-bold ml-2 text-amber-600">Pintarku</span>
+            </div>
+            <ul id="menu-container" class="p-4 space-y-2"></ul>
+            <div class="p-4 absolute bottom-0 w-full">
+                <button onclick="handleLogout()" class="w-full flex items-center justify-center text-red-500 bg-red-100 hover:bg-red-200 font-semibold py-2 px-4 rounded-lg transition-colors"><i data-feather="log-out" class="w-4 h-4 mr-2"></i> Logout</button>
+            </div>
+        </nav>
+
+        <main id="main-content" class="md:ml-64 transition-all duration-300 ease-in-out">
+            <header class="bg-white shadow-sm sticky top-0 z-20">
+                <div class="flex items-center justify-between p-3 h-16">
+                    <div class="flex items-center">
+                        <button id="menu-toggle-btn" class="text-stone-600 hover:text-amber-600 md:hidden"><i data-feather="menu" class="w-6 h-6"></i></button>
+                        <h1 id="page-title" class="text-xl font-semibold text-stone-700 ml-4">Beranda</h1>
+                    </div>
+                    <div class="flex items-center">
+                        <span id="header-user-name" class="hidden sm:block font-semibold text-stone-600 mr-3"></span>
+                        <img src="https://placehold.co/40x40/fef3c7/d97706?text=P" id="header-user-avatar" class="w-10 h-10 rounded-full cursor-pointer" onclick="navigateTo('profil-page')">
+                    </div>
+                </div>
+            </header>
+            
+            <div class="p-6 md:p-10">
+                <div id="beranda-page" class="page">
+                    <h1 class="text-3xl font-bold mb-2">Selamat Datang, <span id="user-name"></span>!</h1>
+                    <p class="text-stone-500 mb-8">Semoga harimu menyenangkan dan penuh semangat untuk belajar.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+                </div>
+                
+                 <div id="belajar-yuk-page" class="page">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold text-stone-700">Materi Pembelajaran</h2>
+                        <button id="add-material-btn" class="hidden bg-amber-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-amber-700 transition-colors flex items-center" onclick="showModal('material-modal')"><i data-feather="plus" class="w-5 h-5 mr-2"></i> Tambah Materi</button>
+                    </div>
+                     <div id="material-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+                </div>
+                
+                <div id="uji-aja-page" class="page">
+                    <div id="siswa-ujian-view" class="hidden max-w-md mx-auto bg-white p-8 rounded-xl shadow-md text-center">
+                        <h2 class="text-2xl font-bold mb-4">Masukkan Token Ujian</h2>
+                        <p class="text-stone-500 mb-6">Mintalah token dari gurumu untuk memulai ujian.</p>
+                        <form onsubmit="startExam(event)">
+                            <input id="token-input" type="text" class="w-full text-center tracking-widest font-bold text-2xl p-3 border-2 border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" placeholder="XXXX">
+                            <button type="submit" class="w-full mt-4 bg-amber-600 text-white font-bold py-3 rounded-lg hover:bg-amber-700 transition-colors">Mulai Ujian</button>
+                        </form>
+                    </div>
+                    <div id="guru-ujian-view" class="hidden">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-2xl font-bold text-stone-700">Manajemen Ujian</h2>
+                            <button class="bg-amber-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-amber-700 transition-colors flex items-center" onclick="showModal('exam-modal')"><i data-feather="plus" class="w-5 h-5 mr-2"></i> Buat Ujian Baru</button>
+                        </div>
+                        <div id="exam-list" class="space-y-4"></div>
+                    </div>
+                </div>
+
+                <div id="ask-admin-page" class="page flex-col bg-white rounded-xl shadow-md" style="height: calc(100vh - 10rem);">
+                    <div class="flex items-center p-4 border-b"><img src="https://placehold.co/40x40/eab308/ffffff?text=A" class="w-10 h-10 rounded-full mr-3"><div><p class="font-bold text-stone-800">Admin Pintarku</p><p class="text-sm text-green-500">Online</p></div></div>
+                    <div id="chat-container" class="flex-1 p-6 overflow-y-auto space-y-4"></div>
+                    <div class="border-t p-4 bg-stone-50 rounded-b-xl">
+                        <form onsubmit="sendChatMessage(event)" class="flex items-center gap-3">
+                            <input id="chat-input" type="text" class="w-full px-4 py-2 bg-white border border-stone-300 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-500" placeholder="Ketik pesanmu..." autocomplete="off">
+                            <button type="submit" class="p-3 bg-amber-600 text-white rounded-full hover:bg-amber-700"><i data-feather="send" class="w-5 h-5"></i></button>
+                        </form>
+                    </div>
+                </div>
+                
+                <div id="tata-cara-page" class="page">
+                    <div id="tata-cara-siswa" class="hidden bg-white p-8 rounded-xl shadow-md space-y-8">
+                        <div><h2 class="text-xl font-semibold flex items-center text-amber-700"><i data-feather="book-open" class="w-5 h-5 mr-3"></i>Mengakses Materi Belajar</h2><p class="mt-2 text-stone-600">Klik menu "Belajar Yuk" pada sidebar. Anda akan melihat daftar materi yang tersedia. Klik tombol "Baca" pada salah satu materi untuk melihat kontennya secara lengkap.</p><img src="https://placehold.co/800x200/fef3c7/d97706?text=Gambar+Melihat+Daftar+Materi" alt="[Gambar Daftar Materi]" class="mt-4 rounded-lg"></div>
+                       <div><h2 class="text-xl font-semibold flex items-center text-amber-700"><i data-feather="edit-3" class="w-5 h-5 mr-3"></i>Mengikuti Ujian</h2><p class="mt-2 text-stone-600">Masuk ke menu "Uji Aja", masukkan token ujian yang diberikan oleh guru Anda, lalu klik "Mulai Ujian". Jawab semua pertanyaan. Nilai akan muncul setelah ujian selesai.</p><img src="https://placehold.co/800x200/fef3c7/d97706?text=Gambar+Memasukkan+Token+Ujian" alt="[Gambar Mulai Ujian]" class="mt-4 rounded-lg"></div>
+                    </div>
+                    <div id="tata-cara-guru" class="hidden bg-white p-8 rounded-xl shadow-md space-y-8">
+                        <div><h2 class="text-xl font-semibold flex items-center text-amber-700"><i data-feather="plus-square" class="w-5 h-5 mr-3"></i>Menambah & Mengelola Materi</h2><p class="mt-2 text-stone-600">Di menu "Belajar Yuk", klik tombol "Tambah Materi". Isi judul, konten, dan URL gambar (opsional), lalu simpan. Anda dapat mengedit atau menghapus materi yang sudah Anda buat.</p><img src="https://placehold.co/800x200/fef3c7/d97706?text=Gambar+Menambah+Materi" alt="[Gambar Tambah Materi]" class="mt-4 rounded-lg"></div>
+                       <div><h2 class="text-xl font-semibold flex items-center text-amber-700"><i data-feather="file-plus" class="w-5 h-5 mr-3"></i>Membuat Ujian & Menambah Soal</h2><p class="mt-2 text-stone-600">Di menu "Uji Aja", klik "Buat Ujian Baru". Setelah ujian dibuat, bagikan Token Ujian 4 digit kepada siswa. Klik "Kelola Soal" untuk menambahkan soal pilihan ganda.</p><img src="https://placehold.co/800x200/fef3c7/d97706?text=Gambar+Mengelola+Soal" alt="[Gambar Kelola Soal]" class="mt-4 rounded-lg"></div>
+                       <div><h2 class="text-xl font-semibold flex items-center text-amber-700"><i data-feather="award" class="w-5 h-5 mr-3"></i>Melihat Papan Nilai & Progres</h2><p class="mt-2 text-stone-600">Pada setiap kartu ujian, klik "Papan Nilai" untuk melihat peringkat siswa. Klik "Lihat Progres" untuk memantau siapa saja siswa yang sudah dan belum mengerjakan ujian.</p><img src="https://placehold.co/800x200/fef3c7/d97706?text=Gambar+Melihat+Progres+Ujian" alt="[Gambar Papan Nilai]" class="mt-4 rounded-lg"></div>
+                    </div>
+                </div>
+
+                <div id="profil-page" class="page">
+                     <div class="max-w-lg mx-auto bg-white p-8 rounded-xl shadow-md">
+                        <div class="text-center">
+                            <img id="profile-avatar" src="https://placehold.co/128x128/fef3c7/d97706?text=P" class="w-32 h-32 rounded-full mx-auto mb-4 border-4 border-white shadow-md">
+                            <h2 id="profile-name" class="text-2xl font-bold"></h2><p id="profile-role" class="text-stone-500 font-semibold uppercase"></p>
+                        </div>
+                        <div class="mt-8 border-t pt-6 space-y-4">
+                            <div><p class="text-sm text-stone-500">Nama Lengkap</p><p id="profile-fullname" class="font-semibold"></p></div>
+                            <div><p id="profile-id-label" class="text-sm text-stone-500"></p><p id="profile-id-value" class="font-semibold"></p></div>
+                        </div>
+                     </div>
+                </div>
+                
+                <div id="admin-dashboard-page" class="page">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div class="bg-white p-5 rounded-xl shadow-md flex items-center"><i data-feather="users" class="w-8 h-8 text-blue-500 mr-4"></i><div><p class="text-3xl font-bold" id="admin-stat-students">0</p><p class="text-stone-500">Total Siswa</p></div></div>
+                        <div class="bg-white p-5 rounded-xl shadow-md flex items-center"><i data-feather="user-check" class="w-8 h-8 text-green-500 mr-4"></i><div><p class="text-3xl font-bold" id="admin-stat-teachers">0</p><p class="text-stone-500">Total Guru</p></div></div>
+                        <div class="bg-white p-5 rounded-xl shadow-md flex items-center"><i data-feather="book-open" class="w-8 h-8 text-amber-500 mr-4"></i><div><p class="text-3xl font-bold" id="admin-stat-materials">0</p><p class="text-stone-500">Total Materi</p></div></div>
+                        <div class="bg-white p-5 rounded-xl shadow-md flex items-center"><i data-feather="edit-3" class="w-8 h-8 text-purple-500 mr-4"></i><div><p class="text-3xl font-bold" id="admin-stat-exams">0</p><p class="text-stone-500">Total Ujian</p></div></div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-md">
+                           <h2 class="text-xl font-bold mb-4">Manajemen Pengguna</h2>
+                           <div class="flex gap-4 mb-4">
+                                <button class="flex-1 bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600" onclick="showModal('add-user-modal', {role: 'siswa'})">Siswa</button>
+                                <button class="flex-1 bg-blue-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-600" onclick="showModal('add-user-modal', {role: 'guru'})">Guru</button>
+                            </div>
+                           <h2 class="text-xl font-bold mb-4 mt-6">Respon Cepat Chatbot</h2>
+                           <form id="add-template-form" onsubmit="handleAddChatTemplate(event)" class="flex gap-2 mb-2">
+                                <input type="text" id="template-input" class="w-full px-3 py-2 border rounded-lg" placeholder="Tulis template respon baru..." required>
+                                <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg">Tambah</button>
+                            </form>
+                            <div class="h-40 overflow-y-auto border rounded-lg p-2">
+                                <ul id="chat-template-list" class="space-y-2 p-2"></ul>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-md">
+                            <h2 class="text-xl font-bold mb-4">Aktivitas Terbaru</h2>
+                            <div id="admin-activity-log" class="h-80 overflow-y-auto space-y-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Modal Backdrop -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black bg-opacity-25 z-40 hidden"></div>
+    
+    <!-- Modals -->
+    <div id="add-user-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+             <div class="flex justify-between items-center mb-4"><h2 id="add-user-title" class="text-xl font-bold"></h2><button onclick="closeModal('add-user-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <form id="add-user-form" onsubmit="handleAddUser(event)"><input type="hidden" id="add-user-role"><div class="space-y-4"><input type="text" id="add-user-name" class="w-full px-3 py-2 border rounded-lg" placeholder="Nama Lengkap" required><input type="text" id="add-user-id-input" class="w-full px-3 py-2 border rounded-lg" required><input type="password" id="add-user-password" class="w-full px-3 py-2 border rounded-lg" placeholder="Buat Password" required></div><div class="flex justify-end gap-3 mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('add-user-modal')">Batal</button><button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg">Simpan</button></div></form>
+        </div>
+    </div>
+
+    <div id="material-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4"><h2 id="material-modal-title" class="text-xl font-bold">Tambah Materi Baru</h2><button onclick="closeModal('material-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <form id="material-form" onsubmit="handleMaterialSubmit(event)"><input type="hidden" id="material-id"><div class="space-y-4"><input type="text" id="material-title" class="w-full px-3 py-2 border rounded-lg" placeholder="Judul Materi" required><input type="text" id="material-image-url" class="w-full px-3 py-2 border rounded-lg" placeholder="URL Gambar (Opsional)"><textarea id="material-content" rows="5" class="w-full px-3 py-2 border rounded-lg" placeholder="Konten atau URL..."></textarea></div><div class="flex justify-end gap-3 mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('material-modal')">Batal</button><button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg">Simpan</button></div></form>
+        </div>
+    </div>
+    
+    <div id="read-material-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4"><h2 id="read-material-title" class="text-xl font-bold"></h2><button onclick="closeModal('read-material-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <div id="read-material-content" class="prose max-w-none h-96 overflow-y-auto p-2 border rounded-lg"></div>
+            <div class="flex justify-end mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('read-material-modal')">Tutup</button></div>
+        </div>
+    </div>
+
+     <div id="exam-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4"><h2 class="text-xl font-bold">Buat Ujian Baru</h2><button onclick="closeModal('exam-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <form id="exam-form" onsubmit="handleExamSubmit(event)"><div class="space-y-4"><input type="text" id="exam-title" class="w-full px-3 py-2 border rounded-lg" placeholder="Judul Ujian" required><input type="text" id="exam-image-url" class="w-full px-3 py-2 border rounded-lg" placeholder="URL Gambar Sampul (Opsional)"><textarea id="exam-description" rows="3" class="w-full px-3 py-2 border rounded-lg" placeholder="Deskripsi singkat..."></textarea></div><div class="flex justify-end gap-3 mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('exam-modal')">Batal</button><button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg">Simpan & Tambah Soal</button></div></form>
+        </div>
+    </div>
+    
+    <div id="question-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-3xl rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95 flex flex-col" style="height: 90vh;">
+            <div class="flex justify-between items-center mb-4"><h2 id="question-modal-title" class="text-xl font-bold"></h2><button onclick="closeModal('question-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <div class="flex-grow overflow-y-auto pr-2">
+                <h3 class="font-bold mb-2">Daftar Soal</h3>
+                <div id="question-list" class="space-y-2 mb-6"></div>
+                <h3 class="font-bold mb-2 pt-4 border-t">Tambah Soal Baru</h3>
+                <form id="question-form" onsubmit="handleQuestionSubmit(event)">
+                    <input type="hidden" id="question-exam-id">
+                    <div class="space-y-3">
+                        <textarea id="question-text" rows="2" class="w-full p-2 border rounded-lg" placeholder="Tulis pertanyaan..." required></textarea>
+                        <input type="text" id="question-image-url" placeholder="URL Gambar Soal (Opsional)" class="w-full p-2 border rounded-lg">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="option-a" placeholder="Opsi A" class="w-full p-2 border rounded-lg" required>
+                            <input type="text" id="option-b" placeholder="Opsi B" class="w-full p-2 border rounded-lg" required>
+                            <input type="text" id="option-c" placeholder="Opsi C" class="w-full p-2 border rounded-lg" required>
+                            <input type="text" id="option-d" placeholder="Opsi D" class="w-full p-2 border rounded-lg" required>
+                        </div>
+                        <div class="flex items-center gap-4"><label class="font-semibold">Jawaban Benar:</label>
+                            <div class="flex gap-4"><label><input type="radio" name="correct-answer" value="A" required> A</label><label><input type="radio" name="correct-answer" value="B"> B</label><label><input type="radio" name="correct-answer" value="C"> C</label><label><input type="radio" name="correct-answer" value="D"> D</label></div>
+                        </div>
+                    </div>
+                    <div class="flex justify-end mt-4"><button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg">Tambah Soal</button></div>
+                </form>
+            </div>
+            <div class="flex justify-end pt-4 border-t"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('question-modal')">Selesai</button></div>
+        </div>
+    </div>
+    
+    <div id="exam-taking-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-100">
+        <div class="bg-white w-full max-w-4xl h-5/6 rounded-xl shadow-2xl p-6 flex flex-col transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4 border-b pb-4">
+                <div>
+                    <h2 id="exam-taking-title" class="text-2xl font-bold"></h2>
+                    <div class="w-full bg-stone-200 rounded-full h-2.5 mt-2">
+                        <div id="exam-progress-bar" class="bg-amber-600 h-2.5 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <p id="exam-progress-text" class="text-sm text-stone-500 mt-1">0/0 Soal Dijawab</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-stone-500">Sisa Waktu</p>
+                    <p id="exam-timer" class="text-2xl font-bold text-red-500">10:00</p>
+                </div>
+            </div>
+            <form id="exam-taking-form" class="flex-grow overflow-y-auto space-y-8 pr-2"></form>
+            <div class="flex justify-end pt-4 border-t mt-4"><button type="button" onclick="submitExam()" class="px-6 py-3 bg-amber-600 text-white font-bold rounded-lg">Selesaikan Ujian</button></div>
+        </div>
+    </div>
+
+    <div id="exam-result-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-xl shadow-2xl p-8 text-center transform transition-transform duration-300 scale-95">
+            <h2 class="text-2xl font-bold mb-2">Ujian Selesai!</h2><p class="text-stone-500 mb-6">Berikut adalah hasil ujianmu.</p>
+            <div class="bg-amber-100 border-2 border-amber-500 rounded-full w-40 h-40 flex flex-col items-center justify-center mx-auto">
+                <p class="text-stone-600">NILAI</p><p id="final-score" class="text-6xl font-bold text-amber-600">100</p>
+            </div>
+            <button class="mt-8 w-full px-4 py-3 bg-amber-600 text-white font-bold rounded-lg" onclick="closeModal('exam-result-modal')">Kembali</button>
+        </div>
+    </div>
+    
+    <div id="scoreboard-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4"><h2 id="scoreboard-title" class="text-xl font-bold">Papan Nilai</h2><button onclick="closeModal('scoreboard-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <div class="h-80 overflow-y-auto"><table class="w-full text-left"><thead class="bg-stone-100 sticky top-0"><tr><th class="p-3">Peringkat</th><th class="p-3">Nama Siswa</th><th class="p-3">Nilai</th></tr></thead><tbody id="scoreboard-list"></tbody></table></div>
+             <div class="flex justify-end mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('scoreboard-modal')">Tutup</button></div>
+        </div>
+    </div>
+    
+    <div id="progress-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4"><h2 id="progress-title" class="text-xl font-bold">Progres Ujian</h2><button onclick="closeModal('progress-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 h-96 overflow-y-auto">
+                <div class="flex flex-col items-center justify-center"><canvas id="progress-chart"></canvas></div>
+                <div>
+                    <h3 class="font-bold mb-2 text-green-600">Sudah Mengerjakan</h3><ul id="progress-completed-list" class="space-y-1 mb-4"></ul>
+                    <h3 class="font-bold mb-2 text-red-600">Belum Mengerjakan</h3><ul id="progress-pending-list" class="space-y-1"></ul>
+                </div>
+            </div>
+             <div class="flex justify-end mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('progress-modal')">Tutup</button></div>
+        </div>
+    </div>
+
+    <div id="user-details-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-xl shadow-2xl p-6 transform transition-transform duration-300 scale-95">
+            <div class="flex justify-between items-center mb-4"><h2 id="user-details-title" class="text-xl font-bold">Detail Pengguna</h2><button onclick="closeModal('user-details-modal')" class="text-stone-500 hover:text-stone-800 text-3xl leading-none">&times;</button></div>
+            <div class="h-96 overflow-y-auto" id="user-details-content"></div>
+             <div class="flex justify-end mt-6"><button type="button" class="px-4 py-2 bg-stone-200 rounded-lg" onclick="closeModal('user-details-modal')">Tutup</button></div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-xl shadow-2xl p-6 text-center transform transition-transform duration-300 scale-95">
+            <h2 id="confirm-title" class="text-lg font-bold mb-2">Konfirmasi</h2><p id="confirm-text" class="text-stone-600 mb-6"></p>
+            <div class="flex justify-center gap-4"><button id="confirm-cancel-btn" class="px-6 py-2 bg-stone-200 rounded-lg">Batal</button><button id="confirm-ok-btn" class="px-6 py-2 bg-red-500 text-white rounded-lg">Hapus</button></div>
+        </div>
+    </div>
+    
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white py-2 px-5 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50"></div>
+
+    <script>
+        // --- Mock Database ---
+        let db = {
+            users: [
+                { name: 'Admin Pintarku', role: 'admin', id: 'admin', password: 'admin123' },
+                { name: 'Siswa Rajin', role: 'siswa', id: '12345', password: 'siswa', addedBy: 'admin' },
+                { name: 'Siswa Cerdas', role: 'siswa', id: '54321', password: 'siswa', addedBy: 'admin' },
+                { name: 'Guru Hebat', role: 'guru', id: '98765', password: 'guru', addedBy: 'admin' }
+            ],
+            materials: [
+                { id: Date.now() + 1, title: 'Pengenalan Aljabar', imageUrl: 'https://placehold.co/600x400/fef3c7/a16207?text=Aljabar', content: 'Aljabar adalah cabang matematika yang mempelajari simbol matematika dan aturan untuk memanipulasi simbol-simbol ini. Ini mencakup segala sesuatu dari pemecahan persamaan linear sederhana hingga studi struktur abstrak seperti grup, gelanggang, dan medan.', createdBy: '98765' }
+            ],
+            exams: [
+                { id: 1111, title: 'Kuis Aljabar Dasar', description: 'Kuis singkat tentang aljabar.', imageUrl: 'https://placehold.co/600x400/e0f2fe/075985?text=Ujian+Aljabar', createdBy: '98765', 
+                  questions: [
+                      {id: 1, text: "Jika x + 5 = 10, berapakah nilai x?", imageUrl: '', options: ["3", "4", "5", "6"], answer: "C"},
+                      {id: 2, text: "Berapakah hasil dari 2 * (3 + 4)?", imageUrl: '', options: ["10", "12", "14", "16"], answer: "C"}
+                    ],
+                  scores: [
+                    { studentId: '12345', studentName: 'Siswa Rajin', score: 95 }
+                ]}
+            ],
+            chatTemplates: [
+                { id: 1, text: "Terima kasih atas pesan Anda." },
+                { id: 2, text: "Halo! Untuk panduan penggunaan aplikasi, silakan buka menu 'Tata Cara Penggunaan' yang ada di sidebar." }
+            ],
+            activityLog: []
+        };
+
+        let currentExamId = null; 
+        let currentUser = null;
+        let examTimerInterval = null;
+        let progressChart = null;
+        
+        // --- DOM Elements ---
+        const splashScreen = document.getElementById('splash-screen'); const authPage = document.getElementById('auth-page');
+        const appContainer = document.getElementById('app-container'); const pages = document.querySelectorAll('.page');
+        const sidebar = document.getElementById('sidebar'); const menuToggleBtn = document.getElementById('menu-toggle-btn');
+        const modalBackdrop = document.getElementById('modal-backdrop');
+        
+        // --- App Initialization & Auth ---
+        window.onload = () => { setTimeout(() => { splashScreen.style.display = 'none'; authPage.style.display = 'flex'; feather.replace(); updateLoginForm(); }, 1500); };
+        function toggleSidebar() { sidebar.classList.toggle('-translate-x-full'); if (window.innerWidth < 768) { modalBackdrop.classList.toggle('hidden'); } }
+        function updateLoginForm() {
+            const role = document.getElementById('role-select').value; const label = document.getElementById('username-label'); const input = document.getElementById('username');
+            if(role === 'siswa') { label.textContent = 'NISN'; input.placeholder = 'Masukkan NISN'; }
+            else if (role === 'guru') { label.textContent = 'NIP'; input.placeholder = 'Masukkan NIP'; }
+            else { label.textContent = 'Username Admin'; input.placeholder = 'Masukkan username'; }
+            document.getElementById('login-form').reset(); document.getElementById('role-select').value = role;
+        }
+        function handleLogin(event) {
+            event.preventDefault();
+            const role = document.getElementById('role-select').value; const username = document.getElementById('username').value; const password = document.getElementById('password').value;
+            const foundUser = db.users.find(u => u.id === username && u.password === password && u.role === role);
+            if (foundUser) { currentUser = foundUser; authPage.style.display = 'none'; appContainer.style.display = 'block'; setupDashboard(); logActivity(`Pengguna ${currentUser.name} (role: ${currentUser.role}) telah login.`, currentUser); } 
+            else { document.getElementById('login-error').textContent = 'Kombinasi peran, ID, dan password salah.'; }
+        }
+        function handleLogout() {
+            logActivity(`Pengguna ${currentUser.name} telah logout.`, currentUser); currentUser = null; appContainer.style.display = 'none'; authPage.style.display = 'flex';
+            if (!sidebar.classList.contains('-translate-x-full')) { if (window.innerWidth < 768) { toggleSidebar(); } }
+            document.getElementById('chat-container').innerHTML = ''; updateLoginForm();
+        }
+        
+        // --- Dashboard & Navigation ---
+        function setupDashboard() {
+            const userName = currentUser.name; const userInitial = userName.charAt(0).toUpperCase();
+            document.getElementById('user-name').textContent = userName; document.getElementById('header-user-name').textContent = userName;
+            const avatarUrl = `https://placehold.co/40x40/fef3c7/d97706?text=${userInitial}`;
+            document.getElementById('header-user-avatar').src = avatarUrl; document.getElementById('profile-avatar').src = `https://placehold.co/128x128/fef3c7/d97706?text=${userInitial}`;
+            
+            setupMenuAndHomepage(); navigateTo('beranda-page');
+            menuToggleBtn.onclick = () => { modalBackdrop.onclick = toggleSidebar; toggleSidebar(); };
+            addChatMessage('Halo! Ada yang bisa saya bantu?', 'admin', 'Admin Pintarku');
+            renderMaterials(); renderExams();
+        }
+
+        function setupMenuAndHomepage() {
+            const menuContainer = document.getElementById('menu-container'); const berandaGrid = document.querySelector('#beranda-page .grid');
+            menuContainer.innerHTML = ''; berandaGrid.innerHTML = '';
+            let menus = [
+                { id: 'beranda-page', label: 'Beranda', icon: 'home', roles: ['siswa', 'guru', 'admin'] },
+                { id: 'belajar-yuk-page', label: 'Belajar Yuk', icon: 'book-open', roles: ['siswa', 'guru', 'admin'] },
+                { id: 'uji-aja-page', label: 'Uji Aja', icon: 'edit-3', roles: ['siswa', 'guru'] },
+                { id: 'tata-cara-page', label: 'Tata Cara', icon: 'help-circle', roles: ['siswa', 'guru', 'admin'] },
+                { id: 'ask-admin-page', label: 'Tanya Admin', icon: 'message-square', roles: ['siswa', 'guru', 'admin'] },
+                { id: 'profil-page', label: 'Profil', icon: 'user', roles: ['siswa', 'guru', 'admin'] },
+            ];
+            if (currentUser.role === 'admin') { menus.splice(1, 0, { id: 'admin-dashboard-page', label: 'Dasbor Admin', icon: 'sliders', roles: ['admin'] }); }
+            menus.forEach(menu => {
+                if (menu.roles.includes(currentUser.role)) {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<a href="#" data-page="${menu.id}" onclick="navigateTo('${menu.id}')" class="flex items-center p-3 text-stone-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-colors"><i data-feather="${menu.icon}" class="w-5 h-5 mr-3"></i><span class="font-semibold">${menu.label}</span></a>`;
+                    menuContainer.appendChild(li);
+                    if (menu.id !== 'beranda-page') {
+                        const card = document.createElement('div');
+                        card.className = "bg-white p-6 rounded-xl shadow-md hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer";
+                        card.onclick = () => navigateTo(menu.id);
+                        card.innerHTML = `<div class="bg-amber-100 text-amber-600 w-12 h-12 rounded-full flex items-center justify-center mb-4"><i data-feather="${menu.icon}" class="w-6 h-6"></i></div><h3 class="text-lg font-bold mb-1">${menu.label}</h3><p class="text-stone-500 text-sm">Akses fitur ${menu.label.toLowerCase()}.</p>`;
+                        berandaGrid.appendChild(card);
+                    }
+                }
+            });
+            feather.replace();
+        }
+
+        function navigateTo(pageId) {
+            pages.forEach(p => p.classList.remove('active')); document.getElementById(pageId).classList.add('active');
+            let pageLabel = 'Beranda';
+            document.querySelectorAll('#menu-container a').forEach(link => {
+                link.classList.remove('bg-amber-100', 'text-amber-700');
+                if (link.dataset.page === pageId) { link.classList.add('bg-amber-100', 'text-amber-700'); pageLabel = link.querySelector('span').textContent; }
+            });
+            document.getElementById('page-title').textContent = pageLabel;
+            document.getElementById('add-material-btn').style.display = (currentUser.role === 'guru' || currentUser.role === 'admin') ? 'flex' : 'none';
+            document.getElementById('siswa-ujian-view').style.display = currentUser.role === 'siswa' ? 'block' : 'none';
+            document.getElementById('guru-ujian-view').style.display = currentUser.role === 'guru' ? 'block' : 'none';
+            
+            if (pageId === 'tata-cara-page') {
+                document.getElementById('tata-cara-siswa').style.display = (currentUser.role === 'siswa') ? 'block' : 'none';
+                document.getElementById('tata-cara-guru').style.display = (currentUser.role === 'guru' || currentUser.role === 'admin') ? 'block' : 'none';
+                feather.replace();
+            }
+            if (pageId === 'profil-page') loadProfileData();
+            if (pageId === 'admin-dashboard-page' && currentUser.role === 'admin') renderAdminDashboard();
+            if (window.innerWidth < 768 && !sidebar.classList.contains('-translate-x-full')) { toggleSidebar(); }
+        }
+        
+        // --- Features ---
+        function renderMaterials() {
+            const list = document.getElementById('material-list'); list.innerHTML = '';
+            db.materials.forEach(m => {
+                const canEdit = currentUser.role === 'admin' || (currentUser.role === 'guru' && currentUser.id === m.createdBy);
+                const imageUrl = m.imageUrl || `https://placehold.co/600x400/fef3c7/a16207?text=${m.title.substring(0,10)}`;
+                const card = document.createElement('div'); card.className = "bg-white rounded-xl shadow-md flex flex-col overflow-hidden";
+                card.innerHTML = `
+                    <img src="${imageUrl}" alt="${m.title}" class="h-40 w-full object-cover">
+                    <div class="p-5 flex flex-col flex-grow">
+                        <h3 class="font-bold text-lg text-amber-700 flex-grow">${m.title}</h3>
+                        <p class="text-stone-600 mt-2 text-sm flex-grow">${m.content.substring(0, 100)}...</p>
+                        <div class="border-t mt-4 pt-3 flex ${canEdit ? 'justify-between' : 'justify-end'} items-center">
+                            ${canEdit ? `<div class="flex gap-2"><button onclick="editMaterial(${m.id})" class="text-blue-500 hover:underline text-sm">Edit</button><button onclick="deleteMaterial(${m.id})" class="text-red-500 hover:underline text-sm">Hapus</button></div>` : ''}
+                            <button onclick="readMaterial(${m.id})" class="bg-amber-100 text-amber-700 font-semibold py-1 px-3 rounded-full text-sm">Baca</button>
+                        </div>
+                    </div>`;
+                list.appendChild(card);
+            });
+        }
+        function handleMaterialSubmit(event) {
+            event.preventDefault();
+            const form = document.getElementById('material-form'); const id = form.querySelector('#material-id').value;
+            const title = form.querySelector('#material-title').value; const content = form.querySelector('#material-content').value;
+            const imageUrl = form.querySelector('#material-image-url').value;
+            if (id) {
+                const material = db.materials.find(m => m.id == id); if (material) { Object.assign(material, {title, content, imageUrl}); }
+                logActivity(`${currentUser.name} mengedit materi "${title}".`, currentUser);
+            } else {
+                db.materials.push({ id: Date.now(), title, content, imageUrl, createdBy: currentUser.id });
+                logActivity(`${currentUser.name} menambah materi baru "${title}".`, currentUser);
+            }
+            renderMaterials(); closeModal('material-modal'); showToast('Materi berhasil disimpan!');
+        }
+        function editMaterial(id) {
+            const material = db.materials.find(m => m.id === id); if (!material) return;
+            const form = document.getElementById('material-form'); form.querySelector('#material-id').value = material.id;
+            form.querySelector('#material-title').value = material.title; 
+            form.querySelector('#material-content').value = material.content;
+            form.querySelector('#material-image-url').value = material.imageUrl || '';
+            document.getElementById('material-modal-title').textContent = "Edit Materi"; showModal('material-modal');
+        }
+        function deleteMaterial(id) {
+            showConfirm('Anda yakin ingin menghapus materi ini?', () => {
+                const material = db.materials.find(m => m.id === id);
+                db.materials = db.materials.filter(m => m.id !== id); renderMaterials();
+                logActivity(`${currentUser.name} menghapus materi "${material.title}".`, currentUser); showToast('Materi berhasil dihapus.');
+            });
+        }
+        function readMaterial(id) {
+            const material = db.materials.find(m => m.id === id); if (!material) return;
+            const imageUrl = material.imageUrl || `https://placehold.co/600x400/fef3c7/a16207?text=${material.title.substring(0,10)}`;
+            document.getElementById('read-material-title').textContent = material.title;
+            document.getElementById('read-material-content').innerHTML = `<img src="${imageUrl}" alt="${material.title}" class="w-full h-64 object-cover rounded-lg mb-4"><p>${material.content.replace(/\n/g, '<br>')}</p>`;
+            showModal('read-material-modal');
+        }
+        
+        function renderExams() {
+            const list = document.getElementById('exam-list'); list.innerHTML = '';
+            const teacherExams = currentUser.role === 'guru' ? db.exams.filter(e => e.createdBy === currentUser.id) : [];
+            if (teacherExams.length === 0 && currentUser.role === 'guru') { list.innerHTML = `<p class="text-stone-500 text-center">Anda belum membuat ujian.</p>`; return; }
+            teacherExams.forEach(e => {
+                const card = document.createElement('div'); card.className = "bg-white p-4 rounded-xl shadow-md flex justify-between items-center flex-wrap";
+                card.innerHTML = `<div class="w-full md:w-auto mb-3 md:mb-0">
+                        <h3 class="font-bold">${e.title}</h3>
+                        <p class="text-stone-500 text-sm">${e.description}</p>
+                        <p class="text-xs mt-2 font-mono bg-stone-100 inline-block px-2 py-1 rounded">Token Ujian: <strong class="text-amber-700">${e.id}</strong></p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button onclick="showQuestionManager(${e.id})" class="bg-blue-100 text-blue-700 font-semibold py-1 px-3 rounded-full text-sm">Kelola Soal</button>
+                        <button onclick="showScoreboard(${e.id})" class="bg-green-100 text-green-700 font-semibold py-1 px-3 rounded-full text-sm">Papan Nilai</button>
+                        <button onclick="showProgress(${e.id})" class="bg-purple-100 text-purple-700 font-semibold py-1 px-3 rounded-full text-sm">Lihat Progres</button>
+                        <button onclick="deleteExam(${e.id})" class="text-red-500 hover:bg-red-100 p-2 rounded-full"><i data-feather="trash-2" class="w-4 h-4"></i></button>
+                    </div>`;
+                list.appendChild(card);
+            });
+            feather.replace();
+        }
+        function generateUniqueToken() {
+            let token;
+            let isUnique = false;
+            while (!isUnique) {
+                token = Math.floor(1000 + Math.random() * 9000); // 4-digit number
+                if (!db.exams.some(e => e.id === token)) {
+                    isUnique = true;
+                }
+            }
+            return token;
+        }
+        function handleExamSubmit(event) {
+            event.preventDefault();
+            const title = document.getElementById('exam-title').value; const description = document.getElementById('exam-description').value;
+            const imageUrl = document.getElementById('exam-image-url').value;
+            const newExam = { id: generateUniqueToken(), title, description, imageUrl, createdBy: currentUser.id, questions: [], scores: [] };
+            db.exams.push(newExam); renderExams(); closeModal('exam-modal'); 
+            logActivity(`${currentUser.name} membuat ujian baru "${title}".`, currentUser);
+            showToast('Ujian berhasil dibuat! Sekarang tambahkan soal.');
+            showQuestionManager(newExam.id);
+        }
+        function deleteExam(id) {
+            showConfirm('Anda yakin ingin menghapus ujian ini?', () => {
+                const exam = db.exams.find(e => e.id === id);
+                db.exams = db.exams.filter(e => e.id !== id); renderExams();
+                logActivity(`${currentUser.name} menghapus ujian "${exam.title}".`, currentUser); showToast('Ujian berhasil dihapus.');
+            });
+        }
+        function showScoreboard(examId) {
+            const exam = db.exams.find(e => e.id === examId); if (!exam) return;
+            document.getElementById('scoreboard-title').textContent = `Papan Nilai: ${exam.title}`;
+            const list = document.getElementById('scoreboard-list'); list.innerHTML = '';
+            const sortedScores = [...exam.scores].sort((a, b) => b.score - a.score);
+            if(sortedScores.length === 0) { list.innerHTML = `<tr><td colspan="3" class="text-center p-4 text-stone-500">Belum ada siswa yang mengerjakan.</td></tr>`; }
+            else { sortedScores.forEach((s, index) => { const row = document.createElement('tr'); row.className = 'border-b'; row.innerHTML = `<td class="p-3">${index + 1}</td><td class="p-3">${s.studentName}</td><td class="p-3 font-bold">${s.score}</td>`; list.appendChild(row); }); }
+            showModal('scoreboard-modal');
+        }
+        
+        function showProgress(examId) {
+            const exam = db.exams.find(e => e.id === examId); if (!exam) return;
+            document.getElementById('progress-title').textContent = `Progres Ujian: ${exam.title}`;
+            const completedList = document.getElementById('progress-completed-list');
+            const pendingList = document.getElementById('progress-pending-list');
+            completedList.innerHTML = ''; pendingList.innerHTML = '';
+
+            const allStudents = db.users.filter(u => u.role === 'siswa');
+            const completedStudentIds = exam.scores.map(s => s.studentId);
+            
+            const completedCount = completedStudentIds.length;
+            const pendingCount = allStudents.length - completedCount;
+
+            allStudents.forEach(student => {
+                const li = document.createElement('li');
+                li.className = 'text-sm p-1';
+                li.textContent = `${student.name} (ID: ${student.id})`;
+                if(completedStudentIds.includes(student.id)) {
+                    completedList.appendChild(li);
+                } else {
+                    pendingList.appendChild(li);
+                }
+            });
+            
+            if(completedList.innerHTML === '') completedList.innerHTML = `<li class="text-sm text-stone-500">Belum ada.</li>`;
+            if(pendingList.innerHTML === '') pendingList.innerHTML = `<li class="text-sm text-stone-500">Semua sudah mengerjakan.</li>`;
+
+            showModal('progress-modal');
+            
+            const ctx = document.getElementById('progress-chart').getContext('2d');
+            if (progressChart) {
+                progressChart.destroy();
+            }
+            progressChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Sudah Mengerjakan', 'Belum Mengerjakan'],
+                    datasets: [{
+                        data: [completedCount, pendingCount],
+                        backgroundColor: ['#22c55e', '#ef4444'],
+                        borderColor: ['#ffffff'],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (context) => `${context.label}: ${context.raw}` } }
+                    }
+                }
+            });
+        }
+
+        function showQuestionManager(examId) {
+            const exam = db.exams.find(e => e.id === examId); if (!exam) return;
+            document.getElementById('question-modal-title').textContent = `Kelola Soal: ${exam.title}`;
+            document.getElementById('question-exam-id').value = examId;
+            renderQuestions(examId); showModal('question-modal');
+        }
+        function renderQuestions(examId) {
+            const exam = db.exams.find(e => e.id === examId); if (!exam) return;
+            const list = document.getElementById('question-list'); list.innerHTML = '';
+            if(exam.questions.length === 0) { list.innerHTML = `<p class="text-stone-500 text-center">Belum ada soal ditambahkan.</p>`; }
+            exam.questions.forEach((q, index) => {
+                const item = document.createElement('div'); item.className = 'bg-stone-100 p-3 rounded-lg';
+                let imgTag = q.imageUrl ? `<img src="${q.imageUrl}" class="my-2 rounded-lg max-h-40">` : '';
+                item.innerHTML = `<div class="flex justify-between items-start">
+                        <p class="flex-grow"><span class="font-bold">${index + 1}.</span> ${q.text}</p>
+                        <button onclick="deleteQuestion(${exam.id}, ${q.id})" class="text-red-500 ml-4"><i data-feather="x" class="w-4 h-4"></i></button>
+                    </div>
+                    ${imgTag}
+                    <div class="text-sm mt-2 grid grid-cols-2 gap-x-4">
+                        <p>A. ${q.options[0]}</p><p>B. ${q.options[1]}</p><p>C. ${q.options[2]}</p><p>D. ${q.options[3]}</p>
+                    </div>
+                    <p class="text-sm mt-1 font-bold text-green-600">Jawaban: ${q.answer}</p>`;
+                list.appendChild(item);
+            });
+            feather.replace();
+        }
+        function handleQuestionSubmit(event) {
+            event.preventDefault();
+            const form = document.getElementById('question-form');
+            const examId = form.querySelector('#question-exam-id').value;
+            const exam = db.exams.find(e => e.id == examId); if (!exam) return;
+            const question = {
+                id: Date.now(), text: form.querySelector('#question-text').value,
+                imageUrl: form.querySelector('#question-image-url').value,
+                options: [form.querySelector('#option-a').value, form.querySelector('#option-b').value, form.querySelector('#option-c').value, form.querySelector('#option-d').value],
+                answer: form.querySelector('input[name="correct-answer"]:checked').value
+            };
+            exam.questions.push(question); renderQuestions(examId); form.reset(); showToast('Soal berhasil ditambahkan.');
+        }
+        function deleteQuestion(examId, questionId) {
+            const exam = db.exams.find(e => e.id === examId); if (!exam) return;
+            exam.questions = exam.questions.filter(q => q.id !== questionId);
+            renderQuestions(examId); showToast('Soal berhasil dihapus.');
+        }
+
+        // --- Admin Features ---
+        function renderAdminDashboard() {
+            document.getElementById('admin-stat-students').textContent = db.users.filter(u => u.role === 'siswa').length;
+            document.getElementById('admin-stat-teachers').textContent = db.users.filter(u => u.role === 'guru').length;
+            document.getElementById('admin-stat-materials').textContent = db.materials.length;
+            document.getElementById('admin-stat-exams').textContent = db.exams.length;
+            renderAdminUserLists();
+            renderChatTemplates();
+            const logContainer = document.getElementById('admin-activity-log'); logContainer.innerHTML = '';
+            db.activityLog.slice().reverse().forEach(log => {
+                const item = document.createElement('div'); item.className = 'flex items-start gap-3 text-sm';
+                item.innerHTML = `<i data-feather="chevrons-right" class="w-4 h-4 text-amber-500 mt-1"></i>
+                    <div><p class="text-stone-700">${log.text}</p><p class="text-stone-400 text-xs">${log.timestamp.toLocaleString('id-ID')}</p></div>`;
+                logContainer.appendChild(item);
+            });
+            feather.replace();
+        }
+        function handleAddUser(event) {
+            event.preventDefault();
+            const form = event.target; const role = form.querySelector('#add-user-role').value; const name = form.querySelector('#add-user-name').value;
+            const id = form.querySelector('#add-user-id-input').value; const password = form.querySelector('#add-user-password').value;
+            if (db.users.some(u => u.id === id)) { showToast(`ID ${id} sudah terdaftar.`, true); return; }
+            db.users.push({ name, role, id, password, addedBy: currentUser.name });
+            logActivity(`Admin menambah pengguna baru: ${name} (role: ${role}).`, currentUser);
+            showToast(`Pengguna ${role} berhasil ditambahkan!`); renderAdminDashboard(); closeModal('add-user-modal');
+        }
+        function renderAdminUserLists() {
+            const studentList = document.getElementById('admin-student-list'); const teacherList = document.getElementById('admin-teacher-list');
+            studentList.innerHTML = ''; teacherList.innerHTML = '';
+            db.users.forEach(user => {
+                if (user.role === 'admin') return;
+                const li = document.createElement('li'); 
+                li.className = 'p-2 hover:bg-stone-100 rounded text-sm cursor-pointer';
+                li.setAttribute('onclick', `showUserDetails('${user.id}')`);
+                let addedByText = user.addedBy ? `<span class="text-xs text-stone-400"> (by ${user.addedBy})</span>` : '';
+                li.innerHTML = `${user.name} (ID: ${user.id}) ${addedByText}`;
+                if(user.role === 'siswa') studentList.appendChild(li); if(user.role === 'guru') teacherList.appendChild(li);
+            });
+        }
+        function showUserDetails(userId) {
+            const user = db.users.find(u => u.id === userId); if (!user) return;
+            const userActivities = db.activityLog.filter(log => log.userId === userId);
+            
+            document.getElementById('user-details-title').textContent = `Detail Aktivitas: ${user.name}`;
+            const content = document.getElementById('user-details-content');
+            content.innerHTML = `
+                <div class="mb-4">
+                    <p><strong>Nama:</strong> ${user.name}</p>
+                    <p><strong>ID:</strong> ${user.id}</p>
+                    <p><strong>Peran:</strong> ${user.role}</p>
+                    <p><strong>Ditambahkan oleh:</strong> ${user.addedBy || 'N/A'}</p>
+                </div>
+                <h3 class="font-bold border-t pt-4">Riwayat Aktivitas</h3>
+                <div id="user-specific-log" class="space-y-2 mt-2"></div>
+            `;
+
+            const logContainer = document.getElementById('user-specific-log');
+            if (userActivities.length === 0) {
+                logContainer.innerHTML = `<p class="text-stone-500 text-sm">Tidak ada aktivitas tercatat.</p>`;
+            } else {
+                userActivities.slice().reverse().forEach(log => {
+                    const item = document.createElement('div');
+                    item.className = 'flex items-start gap-3 text-sm p-2 bg-stone-50 rounded';
+                    item.innerHTML = `<i data-feather="chevrons-right" class="w-4 h-4 text-amber-500 mt-1 flex-shrink-0"></i>
+                        <div><p class="text-stone-700">${log.text}</p><p class="text-stone-400 text-xs">${log.timestamp.toLocaleString('id-ID')}</p></div>`;
+                    logContainer.appendChild(item);
+                });
+            }
+            showModal('user-details-modal');
+            feather.replace();
+        }
+        function logActivity(text, user) { db.activityLog.push({ timestamp: new Date(), text, userName: user.name, userId: user.id }); if(currentUser.role === 'admin' && document.getElementById('admin-dashboard-page').classList.contains('active')) { renderAdminDashboard(); } }
+        
+        function handleAddChatTemplate(event) {
+            event.preventDefault();
+            const input = document.getElementById('template-input'); const text = input.value.trim();
+            if(!text) return;
+            db.chatTemplates.push({ id: Date.now(), text }); input.value = '';
+            renderChatTemplates(); showToast('Template respon berhasil ditambah!');
+        }
+
+        function renderChatTemplates() {
+            const list = document.getElementById('chat-template-list'); list.innerHTML = '';
+            db.chatTemplates.forEach(template => {
+                const li = document.createElement('li'); 
+                li.className = 'bg-stone-100 p-2 rounded text-sm flex justify-between items-center';
+                li.innerHTML = `<span>${template.text}</span> <button onclick="deleteChatTemplate(${template.id})" class="text-red-500"><i data-feather="x" class="w-4 h-4"></i></button>`;
+                list.appendChild(li);
+            });
+            feather.replace();
+        }
+
+        function deleteChatTemplate(id) {
+            db.chatTemplates = db.chatTemplates.filter(t => t.id !== id);
+            renderChatTemplates();
+            showToast('Template berhasil dihapus.');
+        }
+
+        // --- Other Features ---
+        function sendChatMessage(event) {
+            event.preventDefault();
+            const input = document.getElementById('chat-input'); const messageText = input.value.trim();
+            if (!messageText) return;
+            addChatMessage(messageText, 'user'); input.value = '';
+            setTimeout(() => {
+                let response = "Maaf, saya belum mengerti.";
+                if(db.chatTemplates.length > 0) { response = db.chatTemplates[Math.floor(Math.random() * db.chatTemplates.length)].text; }
+                addChatMessage(response, 'admin', 'Admin Pintarku');
+            }, 1000);
+        }
+        
+        // --- Modals, Toasts, Confirmations ---
+        function showModal(modalId, data = {}) { 
+            modalBackdrop.onclick = () => closeModal(modalId); modalBackdrop.classList.remove('hidden'); 
+            const modal = document.getElementById(modalId); const modalContent = modal.querySelector('div[class*="transform"]');
+            if (modalId === 'add-user-modal') {
+                const form = document.getElementById('add-user-form'); form.reset(); form.querySelector('#add-user-role').value = data.role;
+                document.getElementById('add-user-title').textContent = `Tambah ${data.role === 'siswa' ? 'Siswa' : 'Guru'} Baru`;
+                document.getElementById('add-user-id-input').placeholder = data.role === 'siswa' ? 'NISN' : 'NIP';
+            } else if (modalId === 'material-modal') { document.getElementById('material-form').reset(); document.getElementById('material-id').value = ''; document.getElementById('material-modal-title').textContent = 'Tambah Materi Baru';}
+            modal.style.display = 'flex'; setTimeout(() => modalContent.style.transform = 'scale(1)', 10);
+        }
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId); if(!modal) return;
+            const modalContent = modal.querySelector('div[class*="transform"]'); modalContent.style.transform = 'scale(0.95)';
+            setTimeout(() => { modal.style.display = 'none'; if (!Array.from(document.querySelectorAll('[id$="-modal"]')).some(m => m.style.display === 'flex')) { modalBackdrop.classList.add('hidden'); } }, 200);
+        }
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast'); toast.textContent = message;
+            toast.className = toast.className.replace(/bg-green-500|bg-red-500/, isError ? 'bg-red-500' : 'bg-green-500');
+            toast.style.opacity = '1'; toast.style.transform = 'translateY(0)';
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateY(20px)'; }, 3000);
+        }
+        function showConfirm(text, onConfirm) {
+            document.getElementById('confirm-text').textContent = text; const confirmBtn = document.getElementById('confirm-ok-btn'); const cancelBtn = document.getElementById('confirm-cancel-btn');
+            const confirmClone = confirmBtn.cloneNode(true); confirmBtn.parentNode.replaceChild(confirmClone, confirmBtn);
+            confirmClone.addEventListener('click', () => { onConfirm(); closeModal('confirm-modal'); });
+            cancelBtn.onclick = () => closeModal('confirm-modal'); showModal('confirm-modal');
+        }
+
+        // --- Unimplemented/Mock Functions ---
+        function loadProfileData() {
+            document.getElementById('profile-name').textContent = currentUser.name; document.getElementById('profile-fullname').textContent = currentUser.name;
+            document.getElementById('profile-role').textContent = currentUser.role; const idLabel = document.getElementById('profile-id-label'); const idValue = document.getElementById('profile-id-value');
+            if(currentUser.role === 'siswa') { idLabel.textContent = 'NISN'; } else if (currentUser.role === 'guru') { idLabel.textContent = 'NIP'; }
+            else { idLabel.textContent = 'Username'; }
+            idValue.textContent = currentUser.id;
+        }
+        
+        function startExam(event) {
+            event.preventDefault();
+            const tokenInput = document.getElementById('token-input');
+            const token = tokenInput.value.trim();
+            if (!token) { showToast("Silakan masukkan token ujian.", true); return; }
+
+            const exam = db.exams.find(ex => ex.id == token);
+            if (exam) {
+                if(exam.questions.length === 0) { showToast("Ujian ini belum memiliki soal.", true); return; }
+                currentExamId = exam.id;
+                const examTitle = document.getElementById('exam-taking-title'); const form = document.getElementById('exam-taking-form');
+                examTitle.textContent = exam.title; form.innerHTML = '';
+                
+                exam.questions.forEach((q, index) => {
+                    const questionBlock = document.createElement('div');
+                    questionBlock.className = 'p-4 border rounded-lg bg-white shadow-sm';
+                    let imgTag = q.imageUrl ? `<img src="${q.imageUrl}" class="my-4 rounded-lg max-h-48 mx-auto">` : '';
+                    questionBlock.innerHTML = `
+                        <p class="font-bold mb-2">${index + 1}. ${q.text}</p>
+                        ${imgTag}
+                        <div class="space-y-3 mt-4">
+                            <input type="radio" name="question-${q.id}" value="A" id="q${q.id}-a"><label for="q${q.id}-a" class="flex items-center p-3 rounded-lg hover:bg-stone-100 cursor-pointer text-left"><span class="w-6 h-6 mr-3 border-2 border-stone-300 rounded-full flex items-center justify-center"></span> A. ${q.options[0]}</label>
+                            <input type="radio" name="question-${q.id}" value="B" id="q${q.id}-b"><label for="q${q.id}-b" class="flex items-center p-3 rounded-lg hover:bg-stone-100 cursor-pointer text-left"><span class="w-6 h-6 mr-3 border-2 border-stone-300 rounded-full flex items-center justify-center"></span> B. ${q.options[1]}</label>
+                            <input type="radio" name="question-${q.id}" value="C" id="q${q.id}-c"><label for="q${q.id}-c" class="flex items-center p-3 rounded-lg hover:bg-stone-100 cursor-pointer text-left"><span class="w-6 h-6 mr-3 border-2 border-stone-300 rounded-full flex items-center justify-center"></span> C. ${q.options[2]}</label>
+                            <input type="radio" name="question-${q.id}" value="D" id="q${q.id}-d"><label for="q${q.id}-d" class="flex items-center p-3 rounded-lg hover:bg-stone-100 cursor-pointer text-left"><span class="w-6 h-6 mr-3 border-2 border-stone-300 rounded-full flex items-center justify-center"></span> D. ${q.options[3]}</label>
+                        </div>`;
+                    form.appendChild(questionBlock);
+                });
+                
+                form.addEventListener('change', () => updateExamProgress(exam.questions.length));
+                updateExamProgress(exam.questions.length);
+                startTimer(10 * 60, document.getElementById('exam-timer'));
+                showModal('exam-taking-modal');
+            } else {
+                showToast("Token ujian tidak valid atau tidak ditemukan.", true);
+            }
+            tokenInput.value = '';
+        }
+        
+        function updateExamProgress(totalQuestions) {
+            const answeredCount = document.querySelectorAll('#exam-taking-form input[type="radio"]:checked').length;
+            const percentage = (answeredCount / totalQuestions) * 100;
+            document.getElementById('exam-progress-bar').style.width = `${percentage}%`;
+            document.getElementById('exam-progress-text').textContent = `${answeredCount}/${totalQuestions} Soal Dijawab`;
+        }
+        
+        function startTimer(duration, display) {
+            let timer = duration, minutes, seconds;
+            clearInterval(examTimerInterval);
+            examTimerInterval = setInterval(() => {
+                minutes = parseInt(timer / 60, 10);
+                seconds = parseInt(timer % 60, 10);
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+                display.textContent = minutes + ":" + seconds;
+                if (--timer < 0) {
+                    clearInterval(examTimerInterval);
+                    showToast("Waktu habis! Ujian akan diselesaikan secara otomatis.", true);
+                    submitExam();
+                }
+            }, 1000);
+        }
+
+        function submitExam() {
+            clearInterval(examTimerInterval);
+            if (currentExamId === null) return;
+            const exam = db.exams.find(e => e.id === currentExamId);
+            if (!exam) return;
+
+            let correctAnswers = 0;
+            exam.questions.forEach(q => {
+                const selected = document.querySelector(`input[name="question-${q.id}"]:checked`);
+                if (selected && selected.value === q.answer) {
+                    correctAnswers++;
+                }
+            });
+
+            const score = exam.questions.length > 0 ? Math.round((correctAnswers / exam.questions.length) * 100) : 0;
+            
+            const existingScoreIndex = exam.scores.findIndex(s => s.studentId === currentUser.id);
+            if (existingScoreIndex > -1) {
+                exam.scores[existingScoreIndex].score = score;
+            } else {
+                exam.scores.push({ studentId: currentUser.id, studentName: currentUser.name, score });
+            }
+            
+            logActivity(`${currentUser.name} menyelesaikan ujian "${exam.title}" dengan nilai ${score}.`, currentUser);
+            
+            closeModal('exam-taking-modal');
+            document.getElementById('final-score').textContent = score;
+            showModal('exam-result-modal');
+            currentExamId = null;
+        }
+
+
+        function addChatMessage(text, sender, name) {
+            const chatContainer = document.getElementById('chat-container'); const messageWrapper = document.createElement('div');
+            messageWrapper.className = `flex items-start gap-3 ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+            messageWrapper.innerHTML = sender === 'user' ? `<div class="p-3 shadow-sm chat-bubble-user">${text}</div>`
+                : `<img src="https://placehold.co/32x32/eab308/ffffff?text=A" class="w-8 h-8 rounded-full"><div><p class="text-xs text-stone-400 mb-1">${name}</p><div class="p-3 shadow-sm chat-bubble-admin">${text}</div></div>`;
+            chatContainer.appendChild(messageWrapper); chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        Object.assign(window, {
+            updateLoginForm, handleLogin, navigateTo, handleLogout, showModal, closeModal, sendChatMessage, startExam, submitExam,
+            handleAddUser, handleAddChatTemplate, showToast, handleMaterialSubmit, editMaterial, deleteMaterial, readMaterial,
+            handleExamSubmit, deleteExam, showScoreboard, showQuestionManager, handleQuestionSubmit, deleteQuestion,
+            deleteChatTemplate, showProgress, showUserDetails
+        });
+    </script>
+</body>
+</html>
+
